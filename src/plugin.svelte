@@ -84,16 +84,14 @@
     }
   ];
 
-  let selected: District | null = null;
+  // Reaktivt distriktsvalg
+  let selected = $state<District | null>(null);
+
   let markers: L.CircleMarker[] = [];
 
   function selectDistrict(district: District) {
     selected = district;
-
-    map.setView(
-      [district.lat, district.lon],
-      8
-    );
+    map.setView([district.lat, district.lon], 8);
   }
 
   onMount(() => {
@@ -114,7 +112,7 @@
       marker.addTo(map);
 
       marker.on('click', () => {
-        selected = district;
+        selectDistrict(district);
       });
 
       return marker;
@@ -130,7 +128,6 @@
 </script>
 
 <section class="plugin__content">
-
   <h2>SOS International Weather Monitor</h2>
 
   <p class="intro">
@@ -140,6 +137,7 @@
   <div class="district-list">
     {#each districts as district}
       <button
+        type="button"
         class:selected={selected?.name === district.name}
         onclick={() => selectDistrict(district)}
       >
@@ -152,10 +150,7 @@
     <div class="details">
       <h3>{selected.name}</h3>
 
-      <p>
-        <strong>Centrale områder:</strong>
-      </p>
-
+      <p><strong>Centrale områder:</strong></p>
       <p>{selected.cities}</p>
 
       <p class="notice">
@@ -167,7 +162,6 @@
       Klik på et distrikt på kortet eller i listen.
     </p>
   {/if}
-
 </section>
 
 <style>
