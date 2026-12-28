@@ -4,6 +4,7 @@
   import { getPointForecastData } from '@windy/fetch';
 
   type Risk = 0 | 1 | 2 | 3;
+  type Department = 'damage' | 'roadside';
   type Period =
     'all' | 'night' | 'morning' | 'afternoon' | 'evening';
 
@@ -147,7 +148,10 @@
   ];
 
   const riskNames = [
-    'Normal', 'Forhøjet', 'Høj', 'Kritisk'
+    'Normal',
+    'Forhøjet',
+    'Høj',
+    'Kritisk'
   ];
 
   const riskColors = [
@@ -157,13 +161,20 @@
     '#d94350'
   ];
 
-  const periods: { key: Period; label: string }[] = [
+  const periods: {
+    key: Period;
+    label: string;
+  }[] = [
     { key: 'all', label: 'Hele dagen' },
     { key: 'night', label: 'Nat 00-06' },
     { key: 'morning', label: 'Morgen 06-12' },
     { key: 'afternoon', label: 'Eftermiddag 12-18' },
     { key: 'evening', label: 'Aften 18-24' }
   ];
+
+  const UPDATE_INTERVAL = 30 * 60 * 1000;
+
+  let department: Department = 'damage';
 
   let selected: District | null = null;
   let selectedDate = '';
@@ -173,18 +184,22 @@
   let forecasts: Record<string, Point[]> = {};
   let overrides: Record<string, Risk> = {};
 
-  // Polygoner i stedet for L.circle()
   let circles: L.Polygon[] = [];
-
   let showCircles = true;
+
   let loading = false;
   let active = true;
+
   let updated = '';
+  let nextUpdate = '';
   let loadError = '';
+
+  let refreshTimer: ReturnType<typeof setInterval> | null = null;
+  let clockTimer: ReturnType<typeof setInterval> | null = null;
+  let nextRefreshAt = 0;
 
   let tab: 'overview' | 'district' = 'overview';
 
-  // Beregn afstand i meter.
   function distance(
     a: Coordinate,
     b: Coordinate
@@ -207,7 +222,6 @@
       );
   }
 
-  // Beregn cirklernes centrum og radius.
   function prepareCircles() {
     for (const district of districts) {
       const lat = district.locations.reduce(
@@ -227,13 +241,10 @@
       );
 
       district.center = center;
-
-      // 8 km ekstra margen.
       district.radius = maxDistance + 8000;
     }
   }
 
-  // NYT: Tegn en geografisk cirkel som polygon.
   function createCirclePoints(
     center: Coordinate,
     radiusMeters: number
@@ -248,7 +259,6 @@
     const angularDistance =
       radiusMeters / earthRadius;
 
-    // 72 punkter giver en jævn cirkel.
     for (let i = 0; i < 72; i++) {
       const bearing = 2 * Math.PI * i / 72;
 
@@ -371,8 +381,7 @@
     );
   }
 
-  // Foreløbig risikomodel.
-  function assess(points: Point[]): Assessment {
+  function assessRoadside(points: Point[]): Assessment {
     if (!points.length) {
       return {
         risk: null,
@@ -381,72 +390,115 @@
       };
     }
 
-    let max: Risk = 0;
+    let highest: Risk = 0;
     let valid = 0;
 
     const reasons: string[] = [];
 
     for (const p of points) {
-      let r: Risk = 0;
+      let risk: Risk = 0;
 
       if (p.temp !== null) {
         valid++;
 
-        if (p.temp <= -7) {
-          r = 2;
-          reasons.push('Meget lave temperaturer');
-        } else if (p.temp <= 0) {
-          r = 1;
-          reasons.push('Frost');
+        if (p.temp < -5) {
+          risk = 2;
+          reasons.push('Temperatur under -5 °C');
+        } else if (p.temp < 0) {
+          risk = 1;
+          reasons.push('Temperatur under 0 °C');
         }
       }
 
-      if (p.gust !== null) {
-        valid++;
-
-        if (p.gust >= 25) {
-          r = 3;
-          reasons.push('Meget kraftige vindstød');
-        } else if (p.gust >= 20) {
-          r = Math.max(r, 2) as Risk;
-          reasons.push('Kraftige vindstød');
-        } else if (p.gust >= 15) {
-          r = Math.max(r, 1) as Risk;
-          reasons.push('Forhøjede vindstød');
-        }
-      }
-
-      if (
-        p.temp !== null &&
-        p.rain !== null &&
-        p.temp <= 0 &&
-        p.rain > 0
-      ) {
-        r = Math.max(r, 2) as Risk;
-        reasons.push('Frost og nedbør samtidig');
-      }
-
+      // Snegrænsen på 0,5 cm pr. 6 timer
+      // aktiveres først efter enhedsvalidering.
       if (p.snow !== null && p.snow > 0) {
-        r = Math.max(r, 1) as Risk;
-        reasons.push('Modellen viser sne-nedbør');
+        reasons.push('Sne-nedbør i prognosen');
       }
 
-      max = Math.max(max, r) as Risk;
+      highest = Math.max(highest, risk) as Risk;
     }
 
     if (!valid) {
       return {
         risk: null,
-        reasons: ['Utilstrækkelige vejrdata'],
+        reasons: ['Utilstrækkelige temperaturdata'],
         count: points.length
       };
     }
 
     return {
-      risk: max,
+      risk: highest,
       reasons: Array.from(new Set(reasons)),
       count: points.length
     };
+  }
+
+  function assessDamage(points: Point[]): Assessment {
+    if (!points.length) {
+      return {
+        risk: null,
+        reasons: ['Ingen prognosepunkter'],
+        count: 0
+      };
+    }
+
+    let highest: Risk = 0;
+    let valid = 0;
+
+    const reasons: string[] = [];
+
+    for (const p of points) {
+      let risk: Risk = 0;
+
+      if (p.gust !== null) {
+        valid++;
+
+        // Foreløbige vindgrænser.
+        // Windys rå enheder skal valideres.
+
+        if (p.gust >= 25) {
+          risk = 3;
+          reasons.push('Meget kraftige vindstød');
+        } else if (p.gust >= 20) {
+          risk = 2;
+          reasons.push('Kraftige vindstød');
+        } else if (p.gust >= 15) {
+          risk = 1;
+          reasons.push('Forhøjede vindstød');
+        }
+      }
+
+      if (p.rain !== null && p.rain > 0) {
+        reasons.push('Nedbør i prognosen');
+      }
+
+      if (p.snow !== null && p.snow > 0) {
+        reasons.push('Sne-nedbør i prognosen');
+      }
+
+      highest = Math.max(highest, risk) as Risk;
+    }
+
+    if (!valid) {
+      return {
+        risk: null,
+        reasons: ['Utilstrækkelige vinddata'],
+        count: points.length
+      };
+    }
+
+    return {
+      risk: highest,
+      reasons: Array.from(new Set(reasons)),
+      count: points.length
+    };
+  }
+
+  function assess(points: Point[]): Assessment {
+    return department === 'damage'
+      ? assessDamage(points)
+      : assessRoadside(points);
   }
 
   function key(
@@ -454,7 +506,12 @@
     date: string,
     period: Period
   ): string {
-    return name + '|' + date + '|' + period;
+    return (
+      department + '|' +
+      name + '|' +
+      date + '|' +
+      period
+    );
   }
 
   function manual(
@@ -540,6 +597,32 @@
     return r === null
       ? '#8795a5'
       : riskColors[r];
+  }
+
+  function riskDescription(r: Risk | null): string {
+    if (r === null) {
+      return 'Utilstrækkelige vejrdata';
+    }
+
+    if (department === 'damage') {
+      const descriptions = [
+        '0 % påvirkning på antal opkald',
+        'Risiko for ca. 5-10 % flere skadeanmeldelser',
+        'Risiko for 10-25 % flere skadeanmeldelser',
+        'Risiko for over 25 % flere skadeanmeldelser'
+      ];
+
+      return descriptions[r];
+    }
+
+    const descriptions = [
+      'Ingen væsentlig påvirkning forventes',
+      'Temperatur under 0 °C',
+      'Temperatur under -5 °C',
+      'Snefald over 0,5 cm på 6 timer'
+    ];
+
+    return descriptions[r];
   }
 
   function summary(): number[] {
@@ -645,6 +728,11 @@
     updateStyles();
   }
 
+  function chooseDepartment(value: Department) {
+    department = value;
+    updateStyles();
+  }
+
   function chooseDate(date: string) {
     selectedDate = date;
     updateStyles();
@@ -696,7 +784,6 @@
     if (showCircles) updateStyles();
   }
 
-  // Vælg den nærmeste cirkel ved kortklik.
   function onMapClick(event: any) {
     if (!showCircles || !event?.latlng) return;
 
@@ -725,8 +812,32 @@
     if (best) chooseDistrict(best);
   }
 
+  function formatTime(timestamp: number): string {
+    return new Date(timestamp).toLocaleTimeString(
+      'da-DK',
+      {
+        hour: '2-digit',
+        minute: '2-digit'
+      }
+    );
+  }
+
+  function updateNextRefresh() {
+    if (!nextRefreshAt) {
+      nextUpdate = '';
+      return;
+    }
+
+    nextUpdate = formatTime(nextRefreshAt);
+  }
+
+  function scheduleNextRefresh() {
+    nextRefreshAt = Date.now() + UPDATE_INTERVAL;
+    updateNextRefresh();
+  }
+
   async function refreshForecasts() {
-    if (loading) return;
+    if (loading || !active) return;
 
     loading = true;
     loadError = '';
@@ -750,7 +861,9 @@
           next[d.name] = readForecast(result);
         } catch (err) {
           console.error('SOS forecast', d.name, err);
-          next[d.name] = [];
+
+          // Behold tidligere gyldige data ved fejl.
+          next[d.name] = forecasts[d.name] || [];
         }
       }
 
@@ -788,6 +901,10 @@
         'Prognoser kunne ikke opdateres.';
     } finally {
       loading = false;
+
+      if (active) {
+        scheduleNextRefresh();
+      }
     }
   }
 
@@ -798,7 +915,6 @@
 
     map.setView([56.1, 10.8], 7);
 
-    // Runde polygoner i stedet for L.circle().
     circles = districts.map(d => {
       const center: Coordinate =
         d.center || [d.lat, d.lon];
@@ -824,10 +940,36 @@
     map.on('click', onMapClick);
 
     refreshForecasts();
+
+    // Kontroller hvert minut, om opdatering er nødvendig.
+    refreshTimer = setInterval(() => {
+      if (
+        active &&
+        !loading &&
+        nextRefreshAt > 0 &&
+        Date.now() >= nextRefreshAt
+      ) {
+        refreshForecasts();
+      }
+    }, 60 * 1000);
+
+    clockTimer = setInterval(() => {
+      updateNextRefresh();
+    }, 60 * 1000);
   });
 
   onDestroy(() => {
     active = false;
+
+    if (refreshTimer !== null) {
+      clearInterval(refreshTimer);
+      refreshTimer = null;
+    }
+
+    if (clockTimer !== null) {
+      clearInterval(clockTimer);
+      clockTimer = null;
+    }
 
     map.off('click', onMapClick);
 
@@ -844,7 +986,7 @@
 
   <header class="hero">
     <div class="eyebrow">
-      SOS INTERNATIONAL · TESTVERSION 0.8.1
+      SOS INTERNATIONAL · TESTVERSION 0.9.0
     </div>
 
     <h2>Weather Monitor</h2>
@@ -856,8 +998,28 @@
 
   <div class="warning">
     Foreløbige risikoregler.
-    Cirklerne er visuelle dækningsområder
-    og ikke officielle distriktsgrænser.
+    Risikoprocenter er vejledende planlægningsscenarier.
+    Vejrdata og enheder skal valideres før drift.
+  </div>
+
+  <h3>Vælg afdeling</h3>
+
+  <div class="department-switch">
+    <button
+      type="button"
+      class:active={department === 'damage'}
+      on:click={() => chooseDepartment('damage')}
+    >
+      🏠 Døgnskade
+    </button>
+
+    <button
+      type="button"
+      class:active={department === 'roadside'}
+      on:click={() => chooseDepartment('roadside')}
+    >
+      🚗 Vejhjælp
+    </button>
   </div>
 
   <div class="toolbar">
@@ -888,6 +1050,12 @@
   {#if updated}
     <p class="muted">
       Senest hentet: {updated}
+    </p>
+  {/if}
+
+  {#if nextUpdate}
+    <p class="muted">
+      Næste automatiske opdatering: {nextUpdate}
     </p>
   {/if}
 
@@ -947,7 +1115,12 @@
 
   {#if tab === 'overview'}
 
-    <h3>Nationalt overblik</h3>
+    <h3>
+      Nationalt overblik:
+      {department === 'damage'
+        ? 'Døgnskade'
+        : 'Vejhjælp'}
+    </h3>
 
     <div class="kpis">
       {#each ['Normal', 'Forhøjet', 'Høj', 'Kritisk', 'Ukendt'] as text, i}
@@ -961,6 +1134,23 @@
 
           <strong>{summary()[i]}</strong>
           <small>{text}</small>
+        </div>
+      {/each}
+    </div>
+
+    <h3>Risikoforklaring</h3>
+
+    <div class="risk-explanations">
+      {#each riskNames as name, i}
+        <div>
+          <span
+            class="dot"
+            style:background={riskColors[i]}
+          ></span>
+
+          <strong>{name}</strong>
+
+          <small>{riskDescription(i as Risk)}</small>
         </div>
       {/each}
     </div>
@@ -1053,6 +1243,10 @@
             {label(current(selected.name))}
           </strong>
 
+          <p class="risk-description">
+            {riskDescription(current(selected.name))}
+          </p>
+
           <small>
             Automatisk:
             {label(
@@ -1140,8 +1334,8 @@
         <h3>Manuel justering</h3>
 
         <p class="muted">
-          Gælder valgt dato og periode
-          i denne pluginsession.
+          Gælder kun den valgte afdeling,
+          dato og periode i denne pluginsession.
         </p>
 
         <div class="manual">
@@ -1186,6 +1380,7 @@
     Kun test. Ét prognosepunkt pr. distrikt.
     Cirklerne er vejledende og kan overlappe.
     Manuelle ændringer deles ikke med kolleger.
+    Automatisk opdatering sker kun, mens pluginet er åbent.
   </footer>
 
 </section>
@@ -1242,6 +1437,7 @@
     font-size: 12px;
   }
 
+  .department-switch,
   .toolbar,
   .tabs,
   .manual {
@@ -1346,6 +1542,31 @@
     border-radius: 50%;
   }
 
+  .risk-explanations {
+    display: grid;
+    gap: 7px;
+  }
+
+  .risk-explanations div {
+    background: #344657;
+    border-radius: 8px;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+
+  .risk-explanations strong {
+    font-size: 12px;
+  }
+
+  .risk-explanations small {
+    color: #d5e3ed;
+    font-size: 11px;
+    width: 100%;
+  }
+
   .matrix-wrap {
     overflow-x: auto;
     max-width: 100%;
@@ -1422,6 +1643,12 @@
 
   .riskbox small {
     color: #d5e3ed;
+  }
+
+  .risk-description {
+    font-size: 12px;
+    color: #e8f1fa;
+    line-height: 1.5;
   }
 
   .metrics {
