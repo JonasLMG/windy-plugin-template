@@ -10,18 +10,78 @@
   };
 
   const districts: District[] = [
-    { name: 'Nordjylland', lat: 57.05, lon: 9.92, cities: 'Aalborg, Hjørring, Frederikshavn, Skagen' },
-    { name: 'Vestjylland', lat: 56.25, lon: 8.35, cities: 'Holstebro, Lemvig, Ringkøbing, Struer' },
-    { name: 'Midtjylland', lat: 56.25, lon: 9.35, cities: 'Viborg, Silkeborg, Herning, Ikast' },
-    { name: 'Østjylland', lat: 56.10, lon: 10.15, cities: 'Aarhus, Randers, Horsens, Skanderborg' },
-    { name: 'Sydjylland', lat: 55.65, lon: 8.75, cities: 'Esbjerg, Varde, Ribe, Vejen' },
-    { name: 'Sønderjylland', lat: 55.10, lon: 9.30, cities: 'Kolding, Haderslev, Aabenraa, Sønderborg' },
-    { name: 'Fyn', lat: 55.38, lon: 10.35, cities: 'Odense, Svendborg, Middelfart, Nyborg' },
-    { name: 'Nordsjælland', lat: 55.95, lon: 12.25, cities: 'Hillerød, Helsingør, Frederikssund' },
-    { name: 'København og omegn', lat: 55.68, lon: 12.57, cities: 'København, Frederiksberg, Amager, Vestegnen' },
-    { name: 'Vest- og Sydsjælland', lat: 55.40, lon: 11.55, cities: 'Roskilde, Holbæk, Slagelse, Næstved' },
-    { name: 'Lolland-Falster', lat: 54.75, lon: 11.75, cities: 'Nakskov, Maribo, Nykøbing F.' },
-    { name: 'Bornholm', lat: 55.13, lon: 14.92, cities: 'Rønne, Nexø, Aakirkeby' }
+    {
+      name: 'Nordjylland',
+      lat: 57.05,
+      lon: 9.92,
+      cities: 'Aalborg, Hjørring, Frederikshavn, Skagen'
+    },
+    {
+      name: 'Vestjylland',
+      lat: 56.25,
+      lon: 8.35,
+      cities: 'Holstebro, Lemvig, Ringkøbing, Struer'
+    },
+    {
+      name: 'Midtjylland',
+      lat: 56.25,
+      lon: 9.35,
+      cities: 'Viborg, Silkeborg, Herning, Ikast'
+    },
+    {
+      name: 'Østjylland',
+      lat: 56.10,
+      lon: 10.15,
+      cities: 'Aarhus, Randers, Horsens, Skanderborg'
+    },
+    {
+      name: 'Sydjylland',
+      lat: 55.65,
+      lon: 8.75,
+      cities: 'Esbjerg, Varde, Ribe, Vejen'
+    },
+    {
+      name: 'Sønderjylland',
+      lat: 55.10,
+      lon: 9.30,
+      cities: 'Kolding, Haderslev, Aabenraa, Sønderborg'
+    },
+    {
+      name: 'Fyn',
+      lat: 55.38,
+      lon: 10.35,
+      cities: 'Odense, Svendborg, Middelfart, Nyborg'
+    },
+    {
+      name: 'Nordsjælland',
+      lat: 55.95,
+      lon: 12.25,
+      cities: 'Hillerød, Helsingør, Frederikssund'
+    },
+    {
+      name: 'København og omegn',
+      lat: 55.68,
+      lon: 12.57,
+      cities: 'København, Frederiksberg, Amager, Vestegnen'
+    },
+    {
+      name: 'Vest- og Sydsjælland',
+      lat: 55.40,
+      lon: 11.55,
+      cities: 'Roskilde, Holbæk, Slagelse, Næstved'
+    },
+    {
+      name: 'Lolland-Falster',
+      lat: 54.75,
+      lon: 11.75,
+      cities: 'Nakskov, Maribo, Nykøbing F.'
+    },
+    {
+      name: 'Bornholm',
+      lat: 55.13,
+      lon: 14.92,
+      cities: 'Rønne, Nexø, Aakirkeby'
+    }
   ];
 
   let selected: District | null = null;
@@ -29,7 +89,11 @@
 
   function selectDistrict(district: District) {
     selected = district;
-    map.setView([district.lat, district.lon], 8);
+
+    map.setView(
+      [district.lat, district.lon],
+      8
+    );
   }
 
   onMount(() => {
@@ -48,7 +112,6 @@
       );
 
       marker.addTo(map);
-      marker.bindTooltip(district.name);
 
       marker.on('click', () => {
         selected = district;
@@ -67,6 +130,7 @@
 </script>
 
 <section class="plugin__content">
+
   <h2>SOS International Weather Monitor</h2>
 
   <p class="intro">
@@ -87,8 +151,13 @@
   {#if selected}
     <div class="details">
       <h3>{selected.name}</h3>
-      <p><strong>Centrale områder:</strong></p>
+
+      <p>
+        <strong>Centrale områder:</strong>
+      </p>
+
       <p>{selected.cities}</p>
+
       <p class="notice">
         Vejrdata og risikovurdering tilføjes i næste version.
       </p>
@@ -98,6 +167,7 @@
       Klik på et distrikt på kortet eller i listen.
     </p>
   {/if}
+
 </section>
 
 <style>
