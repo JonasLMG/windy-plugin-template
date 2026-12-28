@@ -5,9 +5,7 @@
 
   type Risk = 0 | 1 | 2 | 3;
   type Department = 'damage' | 'roadside';
-  type Period =
-    'all' | 'night' | 'morning' | 'afternoon' | 'evening';
-
+  type Period = 'all' | 'night' | 'morning' | 'afternoon' | 'evening';
   type Coordinate = [number, number];
 
   type District = {
@@ -148,23 +146,14 @@
   ];
 
   const riskNames = [
-    'Normal',
-    'Forhøjet',
-    'Høj',
-    'Kritisk'
+    'Normal', 'Forhøjet', 'Høj', 'Kritisk'
   ];
 
   const riskColors = [
-    '#269b63',
-    '#e7b63e',
-    '#f47c36',
-    '#d94350'
+    '#269b63', '#e7b63e', '#f47c36', '#d94350'
   ];
 
-  const periods: {
-    key: Period;
-    label: string;
-  }[] = [
+  const periods: { key: Period; label: string }[] = [
     { key: 'all', label: 'Hele dagen' },
     { key: 'night', label: 'Nat 00-06' },
     { key: 'morning', label: 'Morgen 06-12' },
@@ -175,7 +164,6 @@
   const UPDATE_INTERVAL = 30 * 60 * 1000;
 
   let department: Department = 'damage';
-
   let selected: District | null = null;
   let selectedDate = '';
   let selectedPeriod: Period = 'all';
@@ -189,23 +177,17 @@
 
   let loading = false;
   let active = true;
-
   let updated = '';
   let nextUpdate = '';
   let loadError = '';
 
   let refreshTimer: ReturnType<typeof setInterval> | null = null;
-  let clockTimer: ReturnType<typeof setInterval> | null = null;
   let nextRefreshAt = 0;
 
   let tab: 'overview' | 'district' = 'overview';
 
-  function distance(
-    a: Coordinate,
-    b: Coordinate
-  ): number {
+  function distance(a: Coordinate, b: Coordinate): number {
     const rad = Math.PI / 180;
-
     const dLat = (b[0] - a[0]) * rad;
     const dLon = (b[1] - a[1]) * rad;
 
@@ -216,32 +198,27 @@
       Math.sin(dLon / 2) ** 2;
 
     return 6371000 * 2 *
-      Math.atan2(
-        Math.sqrt(x),
-        Math.sqrt(1 - x)
-      );
+      Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
   }
 
   function prepareCircles() {
-    for (const district of districts) {
-      const lat = district.locations.reduce(
+    for (const d of districts) {
+      const lat = d.locations.reduce(
         (sum, p) => sum + p[0], 0
-      ) / district.locations.length;
+      ) / d.locations.length;
 
-      const lon = district.locations.reduce(
+      const lon = d.locations.reduce(
         (sum, p) => sum + p[1], 0
-      ) / district.locations.length;
+      ) / d.locations.length;
 
       const center: Coordinate = [lat, lon];
 
       const maxDistance = Math.max(
-        ...district.locations.map(
-          p => distance(center, p)
-        )
+        ...d.locations.map(p => distance(center, p))
       );
 
-      district.center = center;
-      district.radius = maxDistance + 8000;
+      d.center = center;
+      d.radius = maxDistance + 8000;
     }
   }
 
@@ -250,21 +227,17 @@
     radiusMeters: number
   ): Coordinate[] {
     const points: Coordinate[] = [];
-
     const earthRadius = 6371000;
 
     const lat1 = center[0] * Math.PI / 180;
     const lon1 = center[1] * Math.PI / 180;
-
-    const angularDistance =
-      radiusMeters / earthRadius;
+    const angularDistance = radiusMeters / earthRadius;
 
     for (let i = 0; i < 72; i++) {
       const bearing = 2 * Math.PI * i / 72;
 
       const lat2 = Math.asin(
-        Math.sin(lat1) *
-        Math.cos(angularDistance) +
+        Math.sin(lat1) * Math.cos(angularDistance) +
         Math.cos(lat1) *
         Math.sin(angularDistance) *
         Math.cos(bearing)
@@ -288,44 +261,32 @@
     return points;
   }
 
-  const dateParts = new Intl.DateTimeFormat(
-    'en-GB',
-    {
-      timeZone: 'Europe/Copenhagen',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }
-  );
+  const dateParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Copenhagen',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
 
-  const hourFormat = new Intl.DateTimeFormat(
-    'en-GB',
-    {
-      timeZone: 'Europe/Copenhagen',
-      hour: '2-digit',
-      hourCycle: 'h23'
-    }
-  );
+  const hourFormat = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Copenhagen',
+    hour: '2-digit',
+    hourCycle: 'h23'
+  });
 
   function localDate(ts: number): string {
-    const parts = dateParts.formatToParts(
-      new Date(ts)
-    );
+    const parts = dateParts.formatToParts(new Date(ts));
 
     const get = (t: string) =>
       parts.find(p => p.type === t)?.value || '';
 
-    return (
-      get('year') + '-' +
+    return get('year') + '-' +
       get('month') + '-' +
-      get('day')
-    );
+      get('day');
   }
 
   function localPeriod(ts: number): Period {
-    const h = Number(
-      hourFormat.format(new Date(ts))
-    );
+    const h = Number(hourFormat.format(new Date(ts)));
 
     if (h < 6) return 'night';
     if (h < 12) return 'morning';
@@ -335,23 +296,19 @@
   }
 
   function num(v: any): number | null {
-    return typeof v === 'number' &&
-      Number.isFinite(v)
+    return typeof v === 'number' && Number.isFinite(v)
       ? v : null;
   }
 
   function readForecast(result: any): Point[] {
     const data = result?.data?.data;
 
-    if (!data || !Array.isArray(data.ts)) {
-      return [];
-    }
+    if (!data || !Array.isArray(data.ts)) return [];
 
     const out: Point[] = [];
 
     for (let i = 0; i < data.ts.length; i++) {
       const ts = num(data.ts[i]);
-
       if (ts === null) continue;
 
       const k = num(data.temperature?.[i]);
@@ -392,7 +349,6 @@
 
     let highest: Risk = 0;
     let valid = 0;
-
     const reasons: string[] = [];
 
     for (const p of points) {
@@ -410,8 +366,6 @@
         }
       }
 
-      // Snegrænsen på 0,5 cm pr. 6 timer
-      // aktiveres først efter enhedsvalidering.
       if (p.snow !== null && p.snow > 0) {
         reasons.push('Sne-nedbør i prognosen');
       }
@@ -445,7 +399,6 @@
 
     let highest: Risk = 0;
     let valid = 0;
-
     const reasons: string[] = [];
 
     for (const p of points) {
@@ -453,9 +406,6 @@
 
       if (p.gust !== null) {
         valid++;
-
-        // Foreløbige vindgrænser.
-        // Windys rå enheder skal valideres.
 
         if (p.gust >= 25) {
           risk = 3;
@@ -506,12 +456,8 @@
     date: string,
     period: Period
   ): string {
-    return (
-      department + '|' +
-      name + '|' +
-      date + '|' +
-      period
-    );
+    return department + '|' +
+      name + '|' + date + '|' + period;
   }
 
   function manual(
@@ -521,11 +467,8 @@
   ): Risk | null {
     const k = key(name, date, period);
 
-    return Object.prototype.hasOwnProperty.call(
-      overrides, k
-    )
-      ? overrides[k]
-      : null;
+    return Object.prototype.hasOwnProperty.call(overrides, k)
+      ? overrides[k] : null;
   }
 
   function automatic(
@@ -576,33 +519,20 @@
 
   function color(name: string): string {
     const r = current(name);
-
-    return r === null
-      ? '#8795a5'
-      : riskColors[r];
+    return r === null ? '#8795a5' : riskColors[r];
   }
 
   function label(r: Risk | null): string {
-    return r === null
-      ? 'Ukendt'
-      : riskNames[r];
+    return r === null ? 'Ukendt' : riskNames[r];
   }
 
-  function dayColor(
-    name: string,
-    date: string
-  ): string {
+  function dayColor(name: string, date: string): string {
     const r = effective(name, date, 'all');
-
-    return r === null
-      ? '#8795a5'
-      : riskColors[r];
+    return r === null ? '#8795a5' : riskColors[r];
   }
 
   function riskDescription(r: Risk | null): string {
-    if (r === null) {
-      return 'Utilstrækkelige vejrdata';
-    }
+    if (r === null) return 'Utilstrækkelige vejrdata';
 
     if (department === 'damage') {
       const descriptions = [
@@ -625,12 +555,26 @@
     return descriptions[r];
   }
 
+  // RETTET: TypeScript-syntaks bruges kun i script.
+  function riskDescriptionByIndex(i: number): string {
+    if (i < 0 || i > 3) {
+      return riskDescription(null);
+    }
+
+    return riskDescription(i as Risk);
+  }
+
+  function manualByIndex(i: number) {
+    if (i >= 0 && i <= 3) {
+      setManual(i as Risk);
+    }
+  }
+
   function summary(): number[] {
     const result = [0, 0, 0, 0, 0];
 
     for (const d of districts) {
       const r = current(d.name);
-
       result[r === null ? 4 : r]++;
     }
 
@@ -640,39 +584,26 @@
   function dateLabel(date: string): string {
     const a = date.split('-').map(Number);
 
-    if (
-      a.length !== 3 ||
-      a.some(n => !Number.isFinite(n))
-    ) {
+    if (a.length !== 3 || a.some(n => !Number.isFinite(n))) {
       return date;
     }
 
-    return new Intl.DateTimeFormat(
-      'da-DK',
-      {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short'
-      }
-    ).format(
-      new Date(
-        Date.UTC(a[0], a[1] - 1, a[2], 12)
-      )
+    return new Intl.DateTimeFormat('da-DK', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short'
+    }).format(
+      new Date(Date.UTC(a[0], a[1] - 1, a[2], 12))
     );
   }
 
   function stats(name: string) {
-    const pts = pointsFor(
-      name,
-      selectedDate,
-      selectedPeriod
-    );
+    const pts = pointsFor(name, selectedDate, selectedPeriod);
 
     const values = (field: keyof Point): number[] =>
       pts.map(p => p[field])
         .filter((v): v is number =>
-          typeof v === 'number' &&
-          Number.isFinite(v)
+          typeof v === 'number' && Number.isFinite(v)
         );
 
     const temps = values('temp');
@@ -685,11 +616,9 @@
       max: temps.length ? Math.max(...temps) : null,
       gust: gusts.length ? Math.max(...gusts) : null,
       rain: rains.length
-        ? rains.reduce((a, b) => a + b, 0)
-        : null,
+        ? rains.reduce((a, b) => a + b, 0) : null,
       snow: snows.length
-        ? snows.reduce((a, b) => a + b, 0)
-        : null,
+        ? snows.reduce((a, b) => a + b, 0) : null,
       count: pts.length
     };
   }
@@ -720,11 +649,9 @@
     selected = d;
     tab = 'district';
 
-    const center: Coordinate =
-      d.center || [d.lat, d.lon];
+    const center: Coordinate = d.center || [d.lat, d.lon];
 
     map.setView(center, 8);
-
     updateStyles();
   }
 
@@ -754,31 +681,19 @@
 
     const next = { ...overrides };
 
-    if (r === null) {
-      delete next[k];
-    } else {
-      next[k] = r;
-    }
+    if (r === null) delete next[k];
+    else next[k] = r;
 
     overrides = next;
     updateStyles();
-  }
-
-  function manualByIndex(i: number) {
-    if (i >= 0 && i <= 3) {
-      setManual(i as Risk);
-    }
   }
 
   function toggleCircles() {
     showCircles = !showCircles;
 
     circles.forEach(circle => {
-      if (showCircles) {
-        circle.addTo(map);
-      } else {
-        map.removeLayer(circle);
-      }
+      if (showCircles) circle.addTo(map);
+      else map.removeLayer(circle);
     });
 
     if (showCircles) updateStyles();
@@ -800,10 +715,7 @@
 
       const dist = distance(point, d.center);
 
-      if (
-        dist <= d.radius &&
-        dist < bestDistance
-      ) {
+      if (dist <= d.radius && dist < bestDistance) {
         best = d;
         bestDistance = dist;
       }
@@ -812,23 +724,17 @@
     if (best) chooseDistrict(best);
   }
 
-  function formatTime(timestamp: number): string {
-    return new Date(timestamp).toLocaleTimeString(
-      'da-DK',
-      {
-        hour: '2-digit',
-        minute: '2-digit'
-      }
-    );
-  }
-
   function updateNextRefresh() {
     if (!nextRefreshAt) {
       nextUpdate = '';
       return;
     }
 
-    nextUpdate = formatTime(nextRefreshAt);
+    nextUpdate = new Date(nextRefreshAt)
+      .toLocaleTimeString('da-DK', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
   }
 
   function scheduleNextRefresh() {
@@ -858,11 +764,15 @@
             }
           );
 
-          next[d.name] = readForecast(result);
+          const points = readForecast(result);
+
+          // Behold tidligere data ved tomt svar.
+          next[d.name] = points.length
+            ? points
+            : (forecasts[d.name] || []);
+
         } catch (err) {
           console.error('SOS forecast', d.name, err);
-
-          // Behold tidligere gyldige data ved fejl.
           next[d.name] = forecasts[d.name] || [];
         }
       }
@@ -879,9 +789,7 @@
         })
       );
 
-      dates = Array.from(all)
-        .sort()
-        .slice(0, 7);
+      dates = Array.from(all).sort().slice(0, 7);
 
       if (!dates.includes(selectedDate)) {
         selectedDate = dates[0] || '';
@@ -890,21 +798,18 @@
       updated = new Date().toLocaleString('da-DK');
 
       if (!dates.length) {
-        loadError =
-          'Ingen gyldige prognoser modtaget.';
+        loadError = 'Ingen gyldige prognoser modtaget.';
       }
 
       updateStyles();
+
     } catch (err) {
       console.error(err);
-      loadError =
-        'Prognoser kunne ikke opdateres.';
+      loadError = 'Prognoser kunne ikke opdateres.';
     } finally {
       loading = false;
 
-      if (active) {
-        scheduleNextRefresh();
-      }
+      if (active) scheduleNextRefresh();
     }
   }
 
@@ -912,13 +817,10 @@
     active = true;
 
     prepareCircles();
-
     map.setView([56.1, 10.8], 7);
 
     circles = districts.map(d => {
-      const center: Coordinate =
-        d.center || [d.lat, d.lon];
-
+      const center: Coordinate = d.center || [d.lat, d.lon];
       const radius = d.radius || 20000;
 
       const circle = L.polygon(
@@ -933,7 +835,6 @@
       );
 
       circle.addTo(map);
-
       return circle;
     });
 
@@ -941,7 +842,6 @@
 
     refreshForecasts();
 
-    // Kontroller hvert minut, om opdatering er nødvendig.
     refreshTimer = setInterval(() => {
       if (
         active &&
@@ -951,9 +851,7 @@
       ) {
         refreshForecasts();
       }
-    }, 60 * 1000);
 
-    clockTimer = setInterval(() => {
       updateNextRefresh();
     }, 60 * 1000);
   });
@@ -964,11 +862,6 @@
     if (refreshTimer !== null) {
       clearInterval(refreshTimer);
       refreshTimer = null;
-    }
-
-    if (clockTimer !== null) {
-      clearInterval(clockTimer);
-      clockTimer = null;
     }
 
     map.off('click', onMapClick);
@@ -990,10 +883,7 @@
     </div>
 
     <h2>Weather Monitor</h2>
-
-    <p>
-      Vejrrisiko for 12 distrikter · ICON-EU
-    </p>
+    <p>Vejrrisiko for 12 distrikter · ICON-EU</p>
   </header>
 
   <div class="warning">
@@ -1023,13 +913,8 @@
   </div>
 
   <div class="toolbar">
-    <button
-      type="button"
-      on:click={toggleCircles}
-    >
-      {showCircles
-        ? 'Skjul cirkler'
-        : 'Vis cirkler'}
+    <button type="button" on:click={toggleCircles}>
+      {showCircles ? 'Skjul cirkler' : 'Vis cirkler'}
     </button>
 
     <button
@@ -1037,9 +922,7 @@
       disabled={loading}
       on:click={refreshForecasts}
     >
-      {loading
-        ? 'Henter...'
-        : 'Opdater prognoser'}
+      {loading ? 'Henter...' : 'Opdater prognoser'}
     </button>
   </div>
 
@@ -1048,9 +931,7 @@
   {/if}
 
   {#if updated}
-    <p class="muted">
-      Senest hentet: {updated}
-    </p>
+    <p class="muted">Senest hentet: {updated}</p>
   {/if}
 
   {#if nextUpdate}
@@ -1117,9 +998,7 @@
 
     <h3>
       Nationalt overblik:
-      {department === 'damage'
-        ? 'Døgnskade'
-        : 'Vejhjælp'}
+      {department === 'damage' ? 'Døgnskade' : 'Vejhjælp'}
     </h3>
 
     <div class="kpis">
@@ -1127,9 +1006,7 @@
         <div class="kpi">
           <span
             class="dot"
-            style:background={i === 4
-              ? '#8795a5'
-              : riskColors[i]}
+            style:background={i === 4 ? '#8795a5' : riskColors[i]}
           ></span>
 
           <strong>{summary()[i]}</strong>
@@ -1150,7 +1027,7 @@
 
           <strong>{name}</strong>
 
-          <small>{riskDescription(i as Risk)}</small>
+          <small>{riskDescriptionByIndex(i)}</small>
         </div>
       {/each}
     </div>
@@ -1167,7 +1044,6 @@
         <thead>
           <tr>
             <th>Distrikt</th>
-
             {#each dates as date}
               <th>{dateLabel(date)}</th>
             {/each}
@@ -1229,10 +1105,7 @@
       <div class="detail">
 
         <h3>{selected.name}</h3>
-
-        <p class="muted">
-          {selected.cities}
-        </p>
+        <p class="muted">{selected.cities}</p>
 
         <div class="riskbox">
           <small>
@@ -1249,13 +1122,11 @@
 
           <small>
             Automatisk:
-            {label(
-              automatic(
-                selected.name,
-                selectedDate,
-                selectedPeriod
-              ).risk
-            )}
+            {label(automatic(
+              selected.name,
+              selectedDate,
+              selectedPeriod
+            ).risk)}
           </small>
         </div>
 
@@ -1264,44 +1135,32 @@
         <div class="metrics">
           <div>
             <small>Temperatur min.</small>
-            <strong>
-              {fmt(stats(selected.name).min)} °C
-            </strong>
+            <strong>{fmt(stats(selected.name).min)} °C</strong>
           </div>
 
           <div>
             <small>Temperatur maks.</small>
-            <strong>
-              {fmt(stats(selected.name).max)} °C
-            </strong>
+            <strong>{fmt(stats(selected.name).max)} °C</strong>
           </div>
 
           <div>
             <small>Vindstød maks. *</small>
-            <strong>
-              {fmt(stats(selected.name).gust)} m/s
-            </strong>
+            <strong>{fmt(stats(selected.name).gust)} m/s</strong>
           </div>
 
           <div>
             <small>Nedbørssum *</small>
-            <strong>
-              {fmt(stats(selected.name).rain)}
-            </strong>
+            <strong>{fmt(stats(selected.name).rain)}</strong>
           </div>
 
           <div>
             <small>Sne-nedbørssum *</small>
-            <strong>
-              {fmt(stats(selected.name).snow)}
-            </strong>
+            <strong>{fmt(stats(selected.name).snow)}</strong>
           </div>
 
           <div>
             <small>Prognosepunkter</small>
-            <strong>
-              {stats(selected.name).count}
-            </strong>
+            <strong>{stats(selected.name).count}</strong>
           </div>
         </div>
 
