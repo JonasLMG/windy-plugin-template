@@ -2,7 +2,7 @@ import type { ExternalPluginConfig } from '@windy/interfaces';
 
 const config: ExternalPluginConfig = {
     name: 'windy-plugin-sos-weather',
-    version: '0.7.0',
+    version: '0.8.0',
     icon: '🌦️',
     title: 'SOS International Weather Monitor',
     description: 'Weather monitoring for SOS International',
