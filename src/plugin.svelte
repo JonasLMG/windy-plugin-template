@@ -84,8 +84,8 @@
     }
   ];
 
-  // Reaktivt distriktsvalg
-  let selected = $state<District | null>(null);
+  // Svelte-kompatibel reaktiv variabel
+  let selected: District | null = null;
 
   let markers: L.CircleMarker[] = [];
 
@@ -139,7 +139,7 @@
       <button
         type="button"
         class:selected={selected?.name === district.name}
-        onclick={() => selectDistrict(district)}
+        on:click={() => selectDistrict(district)}
       >
         {district.name}
       </button>
