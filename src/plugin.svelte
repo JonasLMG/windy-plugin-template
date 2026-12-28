@@ -27,7 +27,6 @@
   type Assessment = {
     risk: Risk | null;
     reasons: string[];
-    count: number;
   };
 
   const districts: District[] = [
@@ -145,7 +144,13 @@
   ];
 
   const riskNames = ['Normal', 'Forhøjet', 'Høj', 'Kritisk'];
-  const riskColors = ['#2f9e44', '#f59f00', '#f76707', '#e03131'];
+
+  const riskColors = [
+    '#2f9e44',
+    '#f59f00',
+    '#f76707',
+    '#e03131'
+  ];
 
   const periods: { key: Period; label: string }[] = [
     { key: 'all', label: 'Hele dagen' },
@@ -170,7 +175,7 @@
   let lastUpdated = '';
   let loadError = '';
 
-  const dateFormatter = new Intl.DateTimeFormat('en-CA', {
+  const dateFormatter = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Copenhagen',
     year: 'numeric',
     month: '2-digit',
@@ -186,11 +191,13 @@
   function localDate(timestamp: number): string {
     const parts = dateFormatter.formatToParts(new Date(timestamp));
 
-    const year = parts.find(p => p.type === 'year')?.value;
-    const month = parts.find(p => p.type === 'month')?.value;
-    const day = parts.find(p => p.type === 'day')?.value;
+    const year = parts.find(p => p.type === 'year');
+    const month = parts.find(p => p.type === 'month');
+    const day = parts.find(p => p.type === 'day');
 
-    return `${year}-${month}-${day}`;
+    if (!year || !month || !day) return '';
+
+    return year.value + '-' + month.value + '-' + day.value;
   }
 
   function localPeriod(timestamp: number): Period {
@@ -204,9 +211,10 @@
   }
 
   function numberOrNull(value: unknown): number | null {
-    return typeof value === 'number' && Number.isFinite(value)
-      ? value
-      : null;
+    if (typeof value !== 'number') return null;
+    if (!Number.isFinite(value)) return null;
+
+    return value;
   }
 
   function readForecast(result: any): WeatherPoint[] {
@@ -226,7 +234,7 @@
       const kelvin = numberOrNull(data.temperature?.[i]);
 
       points.push({
-        timestamp,
+        timestamp: timestamp,
         date: localDate(timestamp),
         period: localPeriod(timestamp),
         temperature: kelvin === null ? null : kelvin - 273.15,
@@ -244,28 +252,28 @@
     date: string,
     period: Period
   ): WeatherPoint[] {
-    return (forecasts[name] || []).filter(point =>
-      point.date === date &&
-      (period === 'all' || point.period === period)
-    );
+    const points = forecasts[name] || [];
+
+    return points.filter(point => {
+      if (point.date !== date) return false;
+
+      if (period === 'all') return true;
+
+      return point.period === period;
+    });
   }
 
-  // Foreløbig risikomodel.
-  // Vindstød antages at være m/s.
-  // Nedbør og sne bruges kun som støtteindikatorer,
-  // indtil deres enheder og intervaller er verificeret.
-
   function assess(points: WeatherPoint[]): Assessment {
-    if (!points.length) {
+    if (points.length === 0) {
       return {
         risk: null,
-        reasons: ['Ingen prognosedata for perioden'],
-        count: 0
+        reasons: ['Ingen prognosedata for perioden']
       };
     }
 
     let highest: Risk = 0;
     let valid = 0;
+
     const reasons: string[] = [];
 
     for (const point of points) {
@@ -277,12 +285,9 @@
         if (point.temperature <= -7) {
           risk = 2;
           reasons.push('Meget lave temperaturer');
-        } else if (point.temperature <= -3) {
-          risk = Math.max(risk, 1) as Risk;
-          reasons.push('Frost');
         } else if (point.temperature <= 0) {
-          risk = Math.max(risk, 1) as Risk;
-          reasons.push('Temperatur omkring frysepunktet');
+          risk = 1;
+          reasons.push('Frost eller temperatur omkring frysepunktet');
         }
       }
 
@@ -301,8 +306,6 @@
         }
       }
 
-      // Foreløbig kombinationsindikator.
-      // Ikke en egentlig beregning af isslag.
       if (
         point.temperature !== null &&
         point.precipitation !== null &&
@@ -313,10 +316,7 @@
         reasons.push('Frost samtidig med nedbør');
       }
 
-      if (
-        point.snow !== null &&
-        point.snow > 0
-      ) {
+      if (point.snow !== null && point.snow > 0) {
         risk = Math.max(risk, 1) as Risk;
         reasons.push('Modellen viser sne-nedbør');
       }
@@ -324,18 +324,16 @@
       highest = Math.max(highest, risk) as Risk;
     }
 
-    if (!valid) {
+    if (valid === 0) {
       return {
         risk: null,
-        reasons: ['Utilstrækkelige vejrdata'],
-        count: points.length
+        reasons: ['Utilstrækkelige vejrdata']
       };
     }
 
     return {
       risk: highest,
-      reasons: [...new Set(reasons)].slice(0, 5),
-      count: points.length
+      reasons: Array.from(new Set(reasons)).slice(0, 5)
     };
   }
 
@@ -344,7 +342,7 @@
     date: string,
     period: Period
   ): string {
-    return `${name}|${date}|${period}`;
+    return name + '|' + date + '|' + period;
   }
 
   function getManualRisk(
@@ -354,9 +352,11 @@
   ): Risk | null {
     const key = overrideKey(name, date, period);
 
-    return Object.prototype.hasOwnProperty.call(overrides, key)
-      ? overrides[key]
-      : null;
+    if (Object.prototype.hasOwnProperty.call(overrides, key)) {
+      return overrides[key];
+    }
+
+    return null;
   }
 
   function automaticAssessment(
@@ -374,79 +374,99 @@
   ): Risk | null {
     const manual = getManualRisk(name, date, period);
 
-    if (manual !== null) return manual;
-
-    // Dagsrisikoen tager højde for manuelle
-    // periodejusteringer, hvis de findes.
-    if (period === 'all') {
-      const daily = automaticAssessment(name, date, 'all').risk;
-
-      const values: Risk[] = [];
-
-      if (daily !== null) values.push(daily);
-
-      for (const item of periods) {
-        if (item.key === 'all') continue;
-
-        const manualPeriod = getManualRisk(name, date, item.key);
-
-        if (manualPeriod !== null) {
-          values.push(manualPeriod);
-        } else {
-          const automatic = automaticAssessment(
-            name, date, item.key
-          ).risk;
-
-          if (automatic !== null) values.push(automatic);
-        }
-      }
-
-      return values.length
-        ? Math.max(...values) as Risk
-        : null;
+    if (manual !== null) {
+      return manual;
     }
 
-    return automaticAssessment(name, date, period).risk;
+    if (period !== 'all') {
+      return automaticAssessment(name, date, period).risk;
+    }
+
+    const risks: Risk[] = [];
+
+    for (const item of periods) {
+      if (item.key === 'all') continue;
+
+      const manualPeriod = getManualRisk(
+        name,
+        date,
+        item.key
+      );
+
+      if (manualPeriod !== null) {
+        risks.push(manualPeriod);
+      } else {
+        const automatic = automaticAssessment(
+          name,
+          date,
+          item.key
+        ).risk;
+
+        if (automatic !== null) {
+          risks.push(automatic);
+        }
+      }
+    }
+
+    if (risks.length === 0) return null;
+
+    return Math.max(...risks) as Risk;
   }
 
   function currentRisk(name: string): Risk | null {
     if (!selectedDate) return null;
 
-    return effectiveRisk(name, selectedDate, selectedPeriod);
+    return effectiveRisk(
+      name,
+      selectedDate,
+      selectedPeriod
+    );
   }
 
   function currentColor(name: string): string {
     const risk = currentRisk(name);
 
-    return risk === null ? '#868e96' : riskColors[risk];
+    if (risk === null) return '#868e96';
+
+    return riskColors[risk];
   }
 
   function currentRiskText(name: string): string {
     const risk = currentRisk(name);
 
-    return risk === null ? 'Ukendt' : riskNames[risk];
+    if (risk === null) return 'Ukendt';
+
+    return riskNames[risk];
   }
 
   function automaticRiskText(name: string): string {
     if (!selectedDate) return 'Ingen prognose';
 
-    const risk = automaticAssessment(
-      name, selectedDate, selectedPeriod
-    ).risk;
+    const assessment = automaticAssessment(
+      name,
+      selectedDate,
+      selectedPeriod
+    );
 
-    return risk === null ? 'Ukendt' : riskNames[risk];
+    if (assessment.risk === null) return 'Ukendt';
+
+    return riskNames[assessment.risk];
   }
 
   function currentReasons(name: string): string[] {
     if (!selectedDate) return ['Ingen prognose'];
 
     const assessment = automaticAssessment(
-      name, selectedDate, selectedPeriod
+      name,
+      selectedDate,
+      selectedPeriod
     );
 
-    return assessment.reasons.length
-      ? assessment.reasons
-      : ['Ingen væsentlige risikofaktorer i testmodellen'];
+    if (assessment.reasons.length > 0) {
+      return assessment.reasons;
+    }
+
+    return ['Ingen væsentlige risikofaktorer i testmodellen'];
   }
 
   function updateStyles() {
@@ -467,7 +487,9 @@
 
   function selectDistrict(district: District) {
     selected = district;
+
     map.setView([district.lat, district.lon], 8);
+
     updateStyles();
   }
 
@@ -560,10 +582,14 @@
       const allDates = new Set<string>();
 
       Object.values(forecasts).forEach(points => {
-        points.forEach(point => allDates.add(point.date));
+        points.forEach(point => {
+          if (point.date) {
+            allDates.add(point.date);
+          }
+        });
       });
 
-      availableDates = [...allDates]
+      availableDates = Array.from(allDates)
         .sort()
         .slice(0, 7);
 
@@ -576,7 +602,7 @@
 
       lastUpdated = new Date().toLocaleString('da-DK');
 
-      if (!availableDates.length) {
+      if (availableDates.length === 0) {
         loadError = 'Ingen gyldige prognoser modtaget.';
       }
 
@@ -595,13 +621,18 @@
 
     const parts = date.split('-').map(Number);
 
+    const timestamp = Date.UTC(
+      parts[0],
+      parts[1] - 1,
+      parts[2],
+      12
+    );
+
     return new Intl.DateTimeFormat('da-DK', {
       weekday: 'short',
       day: 'numeric',
       month: 'short'
-    }).format(
-      new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12))
-    );
+    }).format(new Date(timestamp));
   }
 
   onMount(() => {
@@ -667,4 +698,336 @@
       disabled={loading}
       on:click={refreshForecasts}
     >
-      {
+      {loading ? 'Henter...' : 'Opdater prognoser'}
+    </button>
+  </div>
+
+  {#if loadError}
+    <p class="error">{loadError}</p>
+  {/if}
+
+  {#if lastUpdated}
+    <p class="updated">Opdateret: {lastUpdated}</p>
+  {/if}
+
+  <h3>Vælg dag</h3>
+
+  <div class="date-list">
+    {#each availableDates as date}
+      <button
+        type="button"
+        class:active={selectedDate === date}
+        on:click={() => chooseDate(date)}
+      >
+        {displayDate(date)}
+      </button>
+    {/each}
+  </div>
+
+  {#if availableDates.length === 0}
+    <p class="hint">
+      Ingen prognosedage tilgængelige endnu.
+    </p>
+  {/if}
+
+  <h3>Vælg tidspunkt</h3>
+
+  <div class="period-list">
+    {#each periods as period}
+      <button
+        type="button"
+        class:active={selectedPeriod === period.key}
+        on:click={() => choosePeriod(period.key)}
+      >
+        {period.label}
+      </button>
+    {/each}
+  </div>
+
+  <div class="legend">
+    <span>🟢 Normal</span>
+    <span>🟡 Forhøjet</span>
+    <span>🟠 Høj</span>
+    <span>🔴 Kritisk</span>
+    <span>⚪ Ukendt</span>
+  </div>
+
+  <h3>Distrikter</h3>
+
+  <div class="district-list">
+    {#each districts as district}
+      <button
+        type="button"
+        class:selected={selected?.name === district.name}
+        on:click={() => selectDistrict(district)}
+      >
+        <span
+          class="risk-dot"
+          style:background={currentColor(district.name)}
+        ></span>
+
+        {district.name}
+      </button>
+    {/each}
+  </div>
+
+  {#if selected && selectedDate}
+    <div class="details">
+
+      <h3>{selected.name}</h3>
+
+      <p>{selected.cities}</p>
+
+      <p class="date-label">
+        {displayDate(selectedDate)}
+      </p>
+
+      <div class="risk-box">
+        <strong>Gældende risikoniveau</strong>
+
+        <p
+          class="risk-value"
+          style:color={currentColor(selected.name)}
+        >
+          {currentRiskText(selected.name)}
+        </p>
+      </div>
+
+      <p>
+        <strong>Automatisk vurdering:</strong>
+        {automaticRiskText(selected.name)}
+      </p>
+
+      <h4>Årsager</h4>
+
+      <ul>
+        {#each currentReasons(selected.name) as reason}
+          <li>{reason}</li>
+        {/each}
+      </ul>
+
+      <h4>Manuel risikovurdering</h4>
+
+      <p class="small">
+        Gælder kun det valgte distrikt, dato og tidspunkt.
+      </p>
+
+      <div class="risk-buttons">
+        <button
+          type="button"
+          on:click={() => setManualRisk(0)}
+        >
+          Grøn
+        </button>
+
+        <button
+          type="button"
+          on:click={() => setManualRisk(1)}
+        >
+          Gul
+        </button>
+
+        <button
+          type="button"
+          on:click={() => setManualRisk(2)}
+        >
+          Orange
+        </button>
+
+        <button
+          type="button"
+          on:click={() => setManualRisk(3)}
+        >
+          Rød
+        </button>
+      </div>
+
+      <button
+        type="button"
+        class="reset-button"
+        on:click={() => setManualRisk(null)}
+      >
+        Nulstil manuel vurdering
+      </button>
+
+    </div>
+  {:else}
+    <p class="hint">
+      Vælg en dag og et distrikt.
+    </p>
+  {/if}
+
+  <p class="disclaimer">
+    Prognoserne bygger på ét modelpunkt pr. distrikt.
+    Grænserne er vejledende. Manuelle ændringer gemmes
+    kun i den aktuelle pluginsession.
+  </p>
+
+</section>
+
+<style>
+  .plugin__content {
+    padding: 16px;
+  }
+
+  h2 {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  h3 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 18px 0 10px;
+  }
+
+  h4 {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 16px 0 8px;
+  }
+
+  .subtitle {
+    margin-bottom: 12px;
+  }
+
+  .notice {
+    background: #fff3bf;
+    color: #664d03;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    margin-bottom: 14px;
+  }
+
+  button {
+    cursor: pointer;
+    border-radius: 6px;
+    padding: 9px;
+    border: 1px solid #8b9aa8;
+    background: #edf5fc;
+    color: #18354a;
+  }
+
+  button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  button.active,
+  button.selected {
+    background: #1686d9;
+    color: white;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .date-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .date-list button {
+    font-size: 12px;
+  }
+
+  .period-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .period-list button {
+    font-size: 12px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 18px 0;
+    font-size: 12px;
+  }
+
+  .district-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .district-list button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .risk-dot {
+    width: 10px;
+    height: 10px;
+    min-width: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .details {
+    margin-top: 20px;
+    padding: 14px;
+    border-radius: 8px;
+    background: #e8f3fc;
+    color: #18354a;
+  }
+
+  .date-label {
+    font-weight: 700;
+    margin-top: 12px;
+  }
+
+  .risk-box {
+    background: white;
+    padding: 12px;
+    border-radius: 6px;
+    margin: 14px 0;
+  }
+
+  .risk-value {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 8px 0 0;
+  }
+
+  .risk-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .reset-button {
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .small,
+  .updated,
+  .hint {
+    font-size: 12px;
+  }
+
+  .error {
+    color: #b02a37;
+    font-weight: 700;
+  }
+
+  .disclaimer {
+    margin-top: 20px;
+    font-size: 11px;
+    opacity: 0.85;
+  }
+</style>
