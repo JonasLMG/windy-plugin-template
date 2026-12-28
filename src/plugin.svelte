@@ -25,113 +25,166 @@
   const districts: District[] = [
     {
       name: 'Nordjylland',
-      lat: 57.05, lon: 9.92,
+      lat: 57.05,
+      lon: 9.92,
       cities: 'Aalborg, Hjørring, Frederikshavn, Skagen',
       boundary: [
-        [56.72,8.65],[57.05,8.35],[57.55,9.65],
-        [57.75,10.65],[57.45,10.65],
-        [57.10,10.35],[56.72,10.35]
+        [56.72, 8.65],
+        [57.05, 8.35],
+        [57.55, 9.65],
+        [57.75, 10.65],
+        [57.45, 10.65],
+        [57.10, 10.35],
+        [56.72, 10.35]
       ]
     },
     {
       name: 'Vestjylland',
-      lat: 56.25, lon: 8.35,
+      lat: 56.25,
+      lon: 8.35,
       cities: 'Holstebro, Lemvig, Ringkøbing, Struer',
       boundary: [
-        [55.85,8.10],[56.30,8.05],[56.72,8.65],
-        [56.72,9.10],[56.35,9.10],[55.85,9.10]
+        [55.85, 8.10],
+        [56.30, 8.05],
+        [56.72, 8.65],
+        [56.72, 9.10],
+        [56.35, 9.10],
+        [55.85, 9.10]
       ]
     },
     {
       name: 'Midtjylland',
-      lat: 56.25, lon: 9.35,
+      lat: 56.25,
+      lon: 9.35,
       cities: 'Viborg, Silkeborg, Herning, Ikast',
       boundary: [
-        [55.85,9.10],[56.35,9.10],[56.72,9.10],
-        [56.72,10.05],[56.35,10.05],[55.85,10.05]
+        [55.85, 9.10],
+        [56.35, 9.10],
+        [56.72, 9.10],
+        [56.72, 10.05],
+        [56.35, 10.05],
+        [55.85, 10.05]
       ]
     },
     {
       name: 'Østjylland',
-      lat: 56.10, lon: 10.15,
+      lat: 56.10,
+      lon: 10.15,
       cities: 'Aarhus, Randers, Horsens, Skanderborg',
       boundary: [
-        [55.75,9.80],[55.85,10.05],[56.35,10.05],
-        [56.72,10.05],[56.72,10.35],
-        [56.40,10.85],[55.75,10.85]
+        [55.75, 9.80],
+        [55.85, 10.05],
+        [56.35, 10.05],
+        [56.72, 10.05],
+        [56.72, 10.35],
+        [56.40, 10.85],
+        [55.75, 10.85]
       ]
     },
     {
       name: 'Sydjylland',
-      lat: 55.65, lon: 8.75,
+      lat: 55.65,
+      lon: 8.75,
       cities: 'Esbjerg, Varde, Ribe, Vejen',
       boundary: [
-        [55.25,8.10],[55.85,8.10],[55.85,9.80],
-        [55.75,9.80],[55.45,9.75],[55.25,9.50]
+        [55.25, 8.10],
+        [55.85, 8.10],
+        [55.85, 9.80],
+        [55.75, 9.80],
+        [55.45, 9.75],
+        [55.25, 9.50]
       ]
     },
     {
       name: 'Sønderjylland',
-      lat: 55.10, lon: 9.30,
+      lat: 55.10,
+      lon: 9.30,
       cities: 'Kolding, Haderslev, Aabenraa, Sønderborg',
       boundary: [
-        [54.80,8.55],[55.25,8.10],[55.25,9.50],
-        [55.45,9.75],[55.45,10.15],[54.80,10.15]
+        [54.80, 8.55],
+        [55.25, 8.10],
+        [55.25, 9.50],
+        [55.45, 9.75],
+        [55.45, 10.15],
+        [54.80, 10.15]
       ]
     },
     {
       name: 'Fyn',
-      lat: 55.38, lon: 10.35,
+      lat: 55.38,
+      lon: 10.35,
       cities: 'Odense, Svendborg, Middelfart, Nyborg',
       boundary: [
-        [55.05,9.65],[55.55,9.65],[55.65,10.25],
-        [55.65,10.90],[55.05,10.90]
+        [55.05, 9.65],
+        [55.55, 9.65],
+        [55.65, 10.25],
+        [55.65, 10.90],
+        [55.05, 10.90]
       ]
     },
     {
       name: 'Nordsjælland',
-      lat: 55.95, lon: 12.25,
+      lat: 55.95,
+      lon: 12.25,
       cities: 'Hillerød, Helsingør, Frederikssund',
       boundary: [
-        [55.75,11.70],[56.15,11.70],
-        [56.15,12.65],[55.90,12.65],[55.75,12.35]
+        [55.75, 11.70],
+        [56.15, 11.70],
+        [56.15, 12.65],
+        [55.90, 12.65],
+        [55.75, 12.35]
       ]
     },
     {
       name: 'København og omegn',
-      lat: 55.68, lon: 12.57,
+      lat: 55.68,
+      lon: 12.57,
       cities: 'København, Frederiksberg, Amager, Vestegnen',
       boundary: [
-        [55.50,12.15],[55.75,12.15],
-        [55.90,12.35],[55.90,12.75],[55.50,12.75]
+        [55.50, 12.15],
+        [55.75, 12.15],
+        [55.90, 12.35],
+        [55.90, 12.75],
+        [55.50, 12.75]
       ]
     },
     {
       name: 'Vest- og Sydsjælland',
-      lat: 55.40, lon: 11.55,
+      lat: 55.40,
+      lon: 11.55,
       cities: 'Roskilde, Holbæk, Slagelse, Næstved',
       boundary: [
-        [54.95,10.95],[55.75,10.95],
-        [55.75,12.15],[55.50,12.15],
-        [55.50,12.55],[54.95,12.55]
+        [54.95, 10.95],
+        [55.75, 10.95],
+        [55.75, 12.15],
+        [55.50, 12.15],
+        [55.50, 12.55],
+        [54.95, 12.55]
       ]
     },
     {
       name: 'Lolland-Falster',
-      lat: 54.75, lon: 11.75,
+      lat: 54.75,
+      lon: 11.75,
       cities: 'Nakskov, Maribo, Nykøbing F.',
       boundary: [
-        [54.50,10.95],[54.95,10.95],
-        [54.95,12.55],[54.50,12.55]
+        [54.50, 10.95],
+        [54.95, 10.95],
+        [54.95, 12.55],
+        [54.50, 12.55]
       ]
     },
     {
       name: 'Bornholm',
-      lat: 55.13, lon: 14.92,
+      lat: 55.13,
+      lon: 14.92,
       cities: 'Rønne, Nexø, Aakirkeby',
       boundary: [
-        [54.95,14.65],[55.15,14.65],
-        [55.32,14.90],[55.25,15.15],[55.00,15.15]
+        [54.95, 14.65],
+        [55.15, 14.65],
+        [55.32, 14.90],
+        [55.25, 15.15],
+        [55.00, 15.15]
       ]
     }
   ];
@@ -171,6 +224,7 @@
 
   function effectiveRisk(name: string): Risk | null {
     const status = statuses[name];
+
     return status.manual !== null
       ? status.manual
       : status.automatic;
@@ -192,6 +246,14 @@
       : riskNames[risk];
   }
 
+  function automaticRiskText(name: string): string {
+    const risk = statuses[name].automatic;
+
+    return risk === null
+      ? 'Afventer verificeret beregning'
+      : riskNames[risk];
+  }
+
   function updateStyles() {
     polygons.forEach((polygon, index) => {
       const district = districts[index];
@@ -210,17 +272,26 @@
 
   function selectDistrict(district: District) {
     selected = district;
-    map.setView([district.lat, district.lon], 8);
+
+    map.setView(
+      [district.lat, district.lon],
+      8
+    );
+
     updateStyles();
   }
 
-  function setManualRisk(name: string, value: Risk | null) {
+  function setManualRisk(
+    name: string,
+    value: Risk | null
+  ) {
     statuses[name] = {
       ...statuses[name],
       manual: value
     };
 
     statuses = { ...statuses };
+
     updateStyles();
   }
 
@@ -240,9 +311,9 @@
     }
   }
 
-  // Henter Windys prognose.
+  // Henter prognosedata fra Windy.
   // Automatisk risikoberegning aktiveres først,
-  // når dataværdier og enheder er verificeret.
+  // når svarformat og enheder er verificeret.
 
   async function loadForecast(district: District) {
     const name = district.name;
@@ -271,9 +342,6 @@
         name,
         result
       );
-
-      // Windys svarformat skal verificeres.
-      // Et HTTP-svar alene er ikke en risikovurdering.
 
       const hasData =
         result !== null &&
@@ -310,6 +378,7 @@
     }
 
     statuses = { ...statuses };
+
     updateStyles();
   }
 
@@ -319,9 +388,9 @@
     refreshing = true;
 
     try {
-      // Sekventielle kald for at begrænse belastningen.
       for (const district of districts) {
         if (!active) break;
+
         await loadForecast(district);
       }
     } finally {
@@ -347,6 +416,7 @@
       );
 
       polygon.addTo(map);
+
       return polygon;
     });
 
@@ -437,13 +507,12 @@
 
       <p>
         <strong>Automatisk vurdering:</strong>
-        {statuses[selected.name].automatic === null
-          ? 'Afventer verificeret beregning'
-          : riskNames[statuses[selected.name].automatic!]}
+        {automaticRiskText(selected.name)}
       </p>
 
       <p>
         <strong>Prognosedata:</strong>
+
         {#if statuses[selected.name].loading}
           Henter...
         {:else if statuses[selected.name].forecastAvailable}
@@ -464,29 +533,37 @@
       <div class="risk-buttons">
         <button
           type="button"
-          on:click={() => setManualRisk(selected!.name, 0)}
-        >Grøn</button>
+          on:click={() => setManualRisk(selected.name, 0)}
+        >
+          Grøn
+        </button>
 
         <button
           type="button"
-          on:click={() => setManualRisk(selected!.name, 1)}
-        >Gul</button>
+          on:click={() => setManualRisk(selected.name, 1)}
+        >
+          Gul
+        </button>
 
         <button
           type="button"
-          on:click={() => setManualRisk(selected!.name, 2)}
-        >Orange</button>
+          on:click={() => setManualRisk(selected.name, 2)}
+        >
+          Orange
+        </button>
 
         <button
           type="button"
-          on:click={() => setManualRisk(selected!.name, 3)}
-        >Rød</button>
+          on:click={() => setManualRisk(selected.name, 3)}
+        >
+          Rød
+        </button>
       </div>
 
       <button
         type="button"
         class="reset-button"
-        on:click={() => setManualRisk(selected!.name, null)}
+        on:click={() => setManualRisk(selected.name, null)}
       >
         Nulstil manuel vurdering
       </button>
